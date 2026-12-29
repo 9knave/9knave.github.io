@@ -45,18 +45,16 @@ td[background="images/head.png"] { background-size: 100% 100%; }
         <!-- SIDEBAR -->
         <td width="190">
           <table width="190" bgcolor="#a9c4e2" cellpadding="6" cellspacing="1">
-            <tr><td background="images/head.png"><font face="Arial" size="2" color="#1d4f91"><b>In Progress...</b></font></td></tr>
+            <tr><td background="images/head.png"><font face="Arial" size="2" color="#1d4f91"><b>In Progress</b></font></td></tr>
             <tr><td bgcolor="#ffffff"><font face="Arial" size="2">
-              &raquo; More content, generally. <hr size="1" color="#dddddd">
-              &raquo; Improvements to the rhythm game.<hr size="1" color="#dddddd">
-              &raquo; Dark mode.
+              &raquo; Improvements to games.<hr size="1" color="#dddddd">
+              &raquo; Mobile-friendly layout.<hr size="1" color="#dddddd">
+			  &raquo; More pet content.<hr size="1" color="#dddddd">
+			  &raquo; More rhythm game charts.<hr size="1" color="#dddddd">
+			  &raquo; More content, generally.<hr size="1" color="#dddddd">
             </font></td></tr>
           </table>
 		   <br>
-          <table width="190" bgcolor="#a9c4e2" cellpadding="6" cellspacing="1">
-            <tr><td background="images/head.png"><font face="Arial" size="2" color="#1d4f91"><b>AAAARRGH</b></font></td></tr>
-            <tr><td bgcolor="#ffffff"><font face="Arial" size="2"><b>text1</b><br>text2</font></td></tr>
-          </table>
 		 
 
         <!-- CONTENT -->
@@ -371,13 +369,16 @@ td[background="images/head.png"] { background-size: 100% 100%; }
 ".r-top,.r-card{box-shadow:0 4px 12px rgba(0,0,0,.55)}" +
 ".r-label{text-shadow:2px 2px #2f86e8,0 3px 8px rgba(0,0,0,.8)}" +
 "#area .results .btn{position:relative;z-index:1;box-shadow:0 3px 8px rgba(0,0,0,.55)}" +
+"html #area .results img.r-girl.dark, html.dark #area .results img.r-girl.light{display:none}" +
+"html.dark #area .results img.r-girl.dark{display:block;filter:drop-shadow(0 0 8px rgba(0,0,0,.8))}" +
     "</style>" +
     '<div class="r-top"><b class="r-title"></b><br><small>' + levels[level].toUpperCase() + " &nbsp; Rank " + grade + " &nbsp; " + percent + "%</small>" +
     '<div class="r-meter"><i style="width:' + percent + '%"></i>' +
     [["C",50],["B",70],["A",85],["S",95]].map(function (m) {
       return '<b style="left:' + (m[1] - 2) + '%">' + m[0] + "</b>";
     }).join("") + "</div></div>" +
-    '<div class="r-main"><img class="r-girl" src="images/results-mascot.png" alt="">' +
+    '<div class="r-main"><img class="r-girl light" src="images/results-mascot.png" alt="">' +
+'<img class="r-girl dark" src="images/results-mascot-dark.png" alt="">' +
     '<div class="r-side"><div class="r-label">SCORE' + (record_ ? ' <small style="color:#ffe27a">NEW RECORD!</small>' : "") + "</div>" +
     '<div class="r-card"><div style="font:36px Arial">' + pad(score, 8) + "</div>" +
     '<div class="r-row" style="background:#123a73;color:#fff"><span>High score</span><span>' + pad(best, 8) + "</span></div></div>" +
