@@ -1,0 +1,785 @@
+<html>
+<head>
+<meta charset="utf-8">
+<title>test site</title>
+<link rel="icon" type="image/x-icon" href="images/favicon.png">
+<style>
+body { background: #2c5aa8 url("images/background.jpg") center / cover fixed; }
+@media (max-width: 1000px) { body > table { zoom: 0.8; } }
+@media (max-width: 700px)  { body > table { zoom: 0.6; } }
+body > table { box-shadow: 0 0 10px rgba(0, 0, 0, 0.75); border: 1px solid #000000; margin-top: 50px; margin-bottom: 50px;}
+td[background="images/head.png"] { background-size: 100% 100%; }
+</style>
+</head>
+
+<body background= url("images/background.jpg" bgcolor="#2c5aa8" text="#222222" link="#1d4f91" vlink="#1d4f91" topmargin="0">
+
+<table width="500" align="center" bgcolor="#ffffff" cellpadding="0" cellspacing="0">
+
+  <!-- BANNER -->
+  <tr><td background="images/banner.png" width="500" height="120" align="center">
+  <div style="position: relative; right: 80px;">
+    <font face="Trebuchet MS, Arial" color="#ffffff" size="7">I'm like</font><br>
+    <font face="Arial" color="#ffffff" size="3"><b>hey wassup hello</b></font>
+	</div>
+  </td></tr>
+
+  <!-- TABS -->
+  <tr><td>
+    <table width="100%" cellpadding="0" cellspacing="1" bgcolor="#2464b0">
+      <tr align="center">
+        <td width="18%" background="images/tab.png"><font face="Arial" size="2"><a href="index.html"><font color="#ffffff"><b>Home</b></a></font></td>
+        <td width="18%" background="images/tab.png"><font face="Arial" size="2"><a href="blog.html"><font color="#ffffff"><b>Blog</b></font></a></font></td>
+        <td width="18%" height="28" background="images/tab-on.png"><font face="Arial" size="2"><a href="games.html"><b>Games</b></font></a></font></td>
+        <td width="18%" background="images/tab.png"><font face="Arial" size="2"><a href="pet.html"><font color="#ffffff"><b>Pet</b></font></a></font></td>
+		<td width="28%" background="images/tab.png"><font face="Arial" size="2" color="#ffffff"><b id="clock"></b></font></td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <!-- MAIN AREA: stripes, sidebar, content, stripes -->
+  <tr><td background="images/stripes.png">
+    <table width="780" align="center" cellpadding="5" cellspacing="0">
+      <tr valign="top">
+
+        <!-- SIDEBAR -->
+        <td width="190">
+          <table width="190" bgcolor="#a9c4e2" cellpadding="6" cellspacing="1">
+            <tr><td background="images/head.png"><font face="Arial" size="2" color="#1d4f91"><b>In Progress...</b></font></td></tr>
+            <tr><td bgcolor="#ffffff"><font face="Arial" size="2">
+              &raquo; More content, generally. <hr size="1" color="#dddddd">
+              &raquo; Improvements to the rhythm game.<hr size="1" color="#dddddd">
+              &raquo; Dark mode.
+            </font></td></tr>
+          </table>
+		   <br>
+          <table width="190" bgcolor="#a9c4e2" cellpadding="6" cellspacing="1">
+            <tr><td background="images/head.png"><font face="Arial" size="2" color="#1d4f91"><b>AAAARRGH</b></font></td></tr>
+            <tr><td bgcolor="#ffffff"><font face="Arial" size="2"><b>text1</b><br>text2</font></td></tr>
+          </table>
+		 
+
+        <!-- CONTENT -->
+        <td width="590">
+		<style>
+  .panel { background:#fff; border:1px solid #a9c4e2; padding:10px; font:13px Arial; color:#1d4f91; text-align:center; }
+  #menu a { display:inline-block; width:110px; margin:6px; font-weight:bold; vertical-align:top; }
+  .thumb { height:80px; line-height:80px; font-size:34px; color:#fff; border:1px solid #123a73;
+    background:url("images/tab.png") repeat-x; background-size:auto 100%; margin-bottom:4px; }
+  #area { user-select:none; }
+  #area canvas { border:1px solid #123a73; background:#e8f3ff; touch-action:none; max-width:100%; }
+  .grid { display:grid; gap:3px; justify-content:center; touch-action:none; }
+  .cell { border:1px solid #2464b0; background:#cfe2f8; color:#123a73; font:bold 18px Arial; padding:0; cursor:pointer; }
+  .cell.open { background:#fff; }
+  #menu { padding-left:calc(50% - 185px); padding-right:calc(50% - 185px); }
+</style>
+
+<div class="panel" id="menu"></div>
+<div class="panel" id="game" style="display:none">
+  <a href="#" onclick="closeGame(); return false;">« Back</a>
+  <p id="msg"></p>
+  <div id="area"></div>
+  <p><button id="again">New game</button></p>
+</div>
+
+<script src="charts.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var area = $("area"), timer, onKey, startX, startY;
+  function say(t) { $("msg").textContent = t; }
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = rand(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function make(tag, parent, text) { var e = document.createElement(tag); if (text) e.textContent = text; parent.appendChild(e); return e; }
+  function grid(cols, size, count, click) {
+    var g = make("div", area); g.className = "grid";
+    g.style.gridTemplateColumns = "repeat(" + cols + "," + size + "px)";
+    return Array.from({ length: count }, function (_, i) {
+      var b = make("button", g); b.className = "cell"; b.style.height = size + "px";
+      b.onclick = function () { click(i); };
+      return b;
+    });
+  }
+  function canvas() { var c = make("canvas", area); c.width = 240; c.height = 240; return c; }
+
+  var games = {
+  "Tic-tac-toe": ["❌", function () {
+  var v = Array(9).fill(""), over = false;
+  var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  var cells = grid(3, 70, 9, function (i) {
+    if (over || v[i]) return;
+    place(i, "X");
+    if (!over) place(computer(), "O");
+  });
+  function won(p) { return lines.some(function (l) { return l.every(function (i) { return v[i] === p; }); }); }
+  function place(i, p) {
+    v[i] = p; cells[i].textContent = p;
+    if (won(p)) { over = true; say(p === "X" ? "You win!" : "Computer wins!"); }
+    else if (v.every(Boolean)) { over = true; say("Draw!"); }
+  }
+  function computer() {
+    var free = [0,1,2,3,4,5,6,7,8].filter(function (i) { return !v[i]; });
+    function winning(p) {
+      return free.find(function (i) { v[i] = p; var w = won(p); v[i] = ""; return w; });
+    }
+    var m = winning("O");
+    if (m === undefined) m = winning("X");
+    if (m === undefined && Math.random() < 0.7 && !v[4]) m = 4;
+    return m === undefined ? free[rand(free.length)] : m;
+  }
+  say("You are X.");
+}],
+
+"Connect 4": ["🔴", function () {
+  var v = Array(42).fill(0), over = false;
+  var cells = grid(7, 34, 42, function (i) {
+    if (over || drop(i % 7) < 0) return;
+    play(i % 7, 1);
+    if (!over) play(computer(), 2);
+  });
+  function drop(col) { for (var r = 5; r >= 0; r--) if (!v[r * 7 + col]) return r * 7 + col; return -1; }
+  function wins(i, p) {
+    return [[1,0],[0,1],[1,1],[1,-1]].some(function (d) {
+      var count = 1;
+      [1, -1].forEach(function (s) {
+        var x = i % 7 + d[0] * s, y = Math.floor(i / 7) + d[1] * s;
+        while (x >= 0 && x < 7 && y >= 0 && y < 6 && v[y * 7 + x] === p) { count++; x += d[0] * s; y += d[1] * s; }
+      });
+      return count >= 4;
+    });
+  }
+  function play(col, p) {
+    var i = drop(col);
+    v[i] = p; cells[i].style.background = p === 1 ? "#e0405a" : "#f4c430";
+    if (wins(i, p)) { over = true; say(p === 1 ? "You win!" : "Computer wins!"); }
+    else if (v.every(Boolean)) { over = true; say("Draw!"); }
+  }
+  function computer() {
+    var cols = [3,2,4,1,5,0,6].filter(function (c) { return drop(c) >= 0; });
+    var m = cols.find(function (c) { return wins(drop(c), 2); });
+    if (m === undefined) m = cols.find(function (c) { return wins(drop(c), 1); });
+    return m === undefined ? cols[rand(Math.min(4, cols.length))] : m;
+  }
+  cells.forEach(function (b) { b.style.borderRadius = "50%"; });
+  say("You are red. Click a column.");
+}],
+"Rhythm": ["🎵", function () {
+  // needs charts.js loaded first, and the songs in your music folder
+  var lanes = ["Left", "Down", "Up", "Right"], levels = ["Easy", "Normal", "Hard"];
+  var keys = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"], speed = 260, selected = 0;
+  try { keys = JSON.parse(localStorage.getItem("rhythm-keys")) || keys; } catch (e) {}
+  var keyAction = null, screen = null;
+  document.removeEventListener("keydown", window.rhythmKeys);
+  window.rhythmKeys = function (e) {
+    if (keyAction && screen && screen.isConnected) keyAction(e.key.length === 1 ? e.key.toLowerCase() : e.key, e);
+  };
+  document.addEventListener("keydown", window.rhythmKeys);
+  var player = document.getElementById("music");
+  if (player) player.pause();
+
+  var css = make("style", document.head);
+  css.textContent = "#area .btn{margin:3px;padding:5px 10px;border:1px solid #2464b0;background:linear-gradient(#fff,#cfe2f8);color:#1d4f91;font-weight:bold;cursor:pointer;transition:all .15s}" +
+    "#area .btn:hover{background:linear-gradient(#6fb0f0,#2364b4);color:#fff;transform:translateY(-2px);box-shadow:0 3px 6px #0005}" +
+    "#area .songs{max-height:230px;overflow:auto;border:1px solid #2464b0;text-align:left}" +
+    "#area .song{padding:6px 8px;border-bottom:1px solid #cfe2f8;cursor:pointer;transition:all .15s}" +
+    "#area .song:hover{background:#4b87cd;color:#fff;padding-left:16px}" +
+    "#area .song.on{background:#123a73;color:#ffe27a;font-weight:bold}" +
+    "#area .results{padding:12px;border:2px solid #123a73;color:#fff;text-shadow:1px 1px 2px #000;" +
+    "background:#1d4f91 url('images/results.jpg') center/cover no-repeat}" +
+    "#area .results table{margin:8px auto;width:200px;background:#0b1f48d9;border-radius:6px;padding:6px;font:bold 16px Arial;text-align:left}";
+
+  function button(text, parent, action) {
+    var b = make("button", parent, text);
+    b.className = "btn";
+    b.onclick = function () { b.blur(); action(); };
+    return b;
+  }
+  function bestKey(s, l) { return "rhythm2-" + s.title + "-" + l; }
+  function getBest(s, l) { try { return +localStorage.getItem(bestKey(s, l)) || 0; } catch (e) { return 0; } }
+  function decode(str) {
+    var t = 0, list = [];
+    str.replace(/([0-9a-z]+)([A-H])/g, function (m, d, c) {
+      t += parseInt(d, 36);
+      var code = "ABCDEFGH".indexOf(c);
+      list.push([t / 100, code % 4]);
+      if (code > 3) list.push([t / 100, 3 - code % 4]);   // jump
+    });
+    return list;
+  }
+
+  function menu() {
+    clearInterval(timer); keyAction = null; onKey = null; area.innerHTML = "";
+    if (!window.RHYTHM_SONGS) { say("charts.js isn't loaded."); return; }
+    say("Pick a song, then a difficulty.");
+    var list = make("div", area); list.className = "songs";
+    var panel = make("div", area);
+    function choose(i) {
+      selected = i;
+      var s = RHYTHM_SONGS[i];
+      Array.from(list.children).forEach(function (r, n) { r.className = n === i ? "song on" : "song"; });
+      panel.innerHTML = "";
+      make("p", panel, s.title + " (" + Math.floor(s.length / 60) + ":" + String(s.length % 60).padStart(2, "0") + ")");
+      levels.forEach(function (name, l) {
+        button(name, panel, function () { play(s, l, false); }).title = decode(s.charts[l]).length + " notes, best " + getBest(s, l);
+      });
+      make("div", panel, "Best: " + levels.map(function (n, l) { return n + " " + getBest(s, l); }).join(" / "));
+    }
+    RHYTHM_SONGS.forEach(function (s, i) { make("div", list, s.title).onclick = function () { choose(i); }; });
+    choose(selected);
+    var row = make("p", area, "Speed: "), pick = make("select", row);
+    [180, 260, 340, 440].forEach(function (v, i) {
+      var o = make("option", pick, "x" + (i + 1)); o.value = v; o.selected = v === speed;
+    });
+    pick.onchange = function () { speed = +pick.value; };
+    button("Controls", row, controls);
+    button("Record Normal chart", row, function () { play(RHYTHM_SONGS[selected], 1, true); });
+  }
+
+  function setKeys(list) {
+    keys = list;
+    try { localStorage.setItem("rhythm-keys", JSON.stringify(keys)); } catch (e) {}
+    controls();
+  }
+  function controls() {
+    area.innerHTML = ""; keyAction = null;
+    say("Click a direction's key, then press the new one.");
+    lanes.forEach(function (lane, i) {
+      var row = make("p", area, lane + ": ");
+      button(keys[i].replace("Arrow", "").replace(" ", "Space").toUpperCase(), row, function () {
+        say("Press a key for " + lane + " (Esc cancels)");
+        screen = row;
+        keyAction = function (key, e) {
+          e.preventDefault();
+          if (key === "Escape") return controls();
+          var next = keys.slice(), other = next.indexOf(key);
+          if (other >= 0) next[other] = next[i];
+          next[i] = key;
+          setKeys(next);
+        };
+      });
+    });
+    button("Arrow keys", area, function () { setKeys(["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"]); });
+    button("D F J K", area, function () { setKeys(["d", "f", "j", "k"]); });
+    button("Song select", area, menu);
+  }
+
+  // DDR style arrow: white rim, two-tone body, inner chevron
+  function arrow(c, lane, y, look) {
+    var shape = [[-25,0],[-2,-23],[5,-23],[9,-19],[9,-16],[2,-9],[21,-9],[25,-5],[25,5],[21,9],[2,9],[9,16],[9,19],[5,23],[-2,23]];
+    c.save();
+    c.translate(lane * 60 + 30, y);
+    c.rotate([0, -Math.PI / 2, Math.PI / 2, Math.PI][lane]);
+    c.beginPath(); shape.forEach(function (p) { c.lineTo(p[0], p[1]); }); c.closePath();
+    var tones = look === "note" ? (lane === 0 || lane === 3 ? ["#ffb3e6", "#d6248f"] : ["#b8f4ff", "#1583d6"])
+      : look === "lit" ? ["#fff", "#ffe27a"] : ["#9aa6bd", "#343d55"];
+    var g = c.createLinearGradient(0, -23, 0, 23);
+    g.addColorStop(0, tones[0]); g.addColorStop(1, tones[1]);
+    c.lineJoin = "round";
+    c.lineWidth = 6; c.strokeStyle = "#000"; c.stroke();
+    c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke();
+    c.fillStyle = g; c.fill();
+    c.beginPath(); c.moveTo(0, -13); c.lineTo(-14, 0); c.lineTo(0, 13); c.moveTo(-12, 0); c.lineTo(19, 0);
+    c.lineWidth = 4; c.strokeStyle = "rgba(255,255,255,0.8)"; c.stroke();
+    c.restore();
+  }
+
+  function play(s, level, record) {
+    clearInterval(timer); area.innerHTML = "";
+    var el = canvas(), c = el.getContext("2d");
+    el.height = 360; screen = el;
+    var song = make("audio", area);
+    song.src = "music/" + encodeURIComponent(s.file);
+    make("div", area);
+    button("Quit to songs", area, menu);
+    var notes = record ? [] : decode(s.charts[level]), total = notes.length;
+    var tally = { Perfect: 0, Great: 0, Good: 0, Miss: 0 };
+    var score = 0, combo = 0, maxCombo = 0, points = 0, judge = "Get ready!", flash = [0, 0, 0, 0], recorded = [];
+
+    function count(word) {
+      judge = word; tally[word]++;
+      if (word === "Miss") { combo = 0; return; }
+      var value = word === "Perfect" ? 3 : word === "Great" ? 2 : 1;
+      combo++; maxCombo = Math.max(maxCombo, combo);
+      points += value; score += value * 100 + combo * 5;
+    }
+    function hit(lane) {
+      if (lane < 0 || lane > 3 || song.paused) return;
+      flash[lane] = 7;
+      var now = song.currentTime;
+      if (record) { recorded.push([Math.round(now * 100), lane]); return; }
+      var i = notes.findIndex(function (n) { return n[1] === lane && Math.abs(n[0] - now) < 0.18; });
+      if (i < 0) { combo = 0; return; }
+      var off = Math.abs(notes[i][0] - now);
+      notes.splice(i, 1);
+      count(off < 0.05 ? "Perfect" : off < 0.1 ? "Great" : "Good");
+    }
+    keyAction = function (key, e) {
+      if (key === "Escape") return menu();
+      var lane = keys.indexOf(key);
+      if (lane < 0) return;
+      e.preventDefault();
+      if (!e.repeat) hit(lane);
+    };
+    el.onpointerdown = function (e) {
+      if (song.paused) { song.play(); return; }
+      var box = el.getBoundingClientRect();
+      hit(Math.floor((e.clientX - box.left) / box.width * 4));
+    };
+
+    function results() {
+      clearInterval(timer); keyAction = null; area.innerHTML = "";
+      var box = make("div", area); box.className = "results";
+      if (record) {
+        say("Paste this over the Normal chart for " + s.title + " in charts.js:");
+        var last = 0, text = make("textarea", box);
+        text.style.cssText = "width:100%; height:120px;";
+        text.value = recorded.map(function (n) {
+          var out = (n[0] - last).toString(36) + "ABCD"[n[1]]; last = n[0]; return out;
+        }).join("");
+      } else {
+        notes.forEach(function () { count("Miss"); });
+        var percent = total ? Math.round(points / (total * 3) * 100) : 0;
+        var grade = percent >= 95 ? "S" : percent >= 85 ? "A" : percent >= 70 ? "B" : percent >= 50 ? "C" : "D";
+        say("Results");
+        make("h3", box, s.title + " - " + levels[level]);
+        make("div", box, grade).style.cssText = "font:bold 72px Arial; color:#ffe27a;";
+        var table = make("table", box);
+        var rows = [["Perfect", tally.Perfect, "#8ff0ff"], ["Great", tally.Great, "#9dff9d"], ["Good", tally.Good, "#ffe27a"],
+          ["Miss", tally.Miss, "#ff8a9a"], ["Max combo", maxCombo, "#fff"], ["Total notes", total, "#fff"],
+          ["Accuracy", percent + "%", "#fff"], ["Score", score, "#fff"]];
+        rows.forEach(function (r) {
+          var tr = make("tr", table); tr.style.color = r[2];
+          make("td", tr, r[0]); make("td", tr, String(r[1])).style.textAlign = "right";
+        });
+        if (score > getBest(s, level)) {
+          try { localStorage.setItem(bestKey(s, level), score); } catch (e) {}
+          make("b", box, "New best!");
+        }
+      }
+      make("div", box);
+      button("Retry", box, function () { play(s, level, record); });
+      button("Song select", box, menu);
+    }
+
+    song.onended = results;
+    song.onerror = function () { say("Couldn't load music/" + s.file); };
+    song.play().catch(function () { say("Click the game to start."); });
+
+    timer = setInterval(function () {
+      var now = song.currentTime;
+      while (notes.length && now - notes[0][0] > 0.18) { notes.shift(); count("Miss"); }
+      c.fillStyle = "#0b1f48"; c.fillRect(0, 0, 240, 360);
+      c.fillStyle = "#132d63"; c.fillRect(0, 0, 60, 360); c.fillRect(120, 0, 60, 360);
+      for (var i = 0; i < 4; i++) { arrow(c, i, 50, flash[i] > 0 ? "lit" : "target"); if (flash[i] > 0) flash[i]--; }
+      for (var n = 0; n < notes.length; n++) {
+        var y = 50 + (notes[n][0] - now) * speed;
+        if (y > 390) break;
+        arrow(c, notes[n][1], y, "note");
+      }
+      c.textAlign = "center"; c.fillStyle = "#fff"; c.font = "bold 24px Arial";
+      c.fillText(record ? "Recording: " + recorded.length : judge, 120, 180);
+      if (combo > 1) c.fillText(combo + " combo", 120, 210);
+      c.fillStyle = "#ffe27a"; c.fillRect(0, 0, 240 * (now / song.duration || 0), 5);
+      say(s.title + " - " + levels[level] + (record ? "" : "   Score: " + score));
+    }, 16);
+  }
+
+  menu();
+}],
+    "2048": ["🔢", function () {
+      var v = Array(16).fill(0), score = 0, cells = grid(4, 58, 16, function () {});
+      function add() { var e = []; v.forEach(function (x, i) { if (!x) e.push(i); }); v[e[rand(e.length)]] = Math.random() < 0.9 ? 2 : 4; }
+      function draw() {
+        v.forEach(function (x, i) {
+          cells[i].textContent = x || "";
+          cells[i].style.background = x ? "hsl(212,70%," + Math.max(45, 92 - Math.log2(x) * 6) + "%)" : "#fff";
+        });
+        var stuck = v.every(function (x, i) { return x && !(i % 4 < 3 && x === v[i + 1]) && x !== v[i + 4]; });
+        say((stuck ? "Game over! " : "Arrows or swipe. ") + "Score: " + score);
+      }
+      onKey = function (k) {
+        var moved = false;
+        for (var l = 0; l < 4; l++) {
+          var ids = [0, 1, 2, 3].map(function (n) {
+            return k === "Left" ? l * 4 + n : k === "Right" ? l * 4 + 3 - n : k === "Up" ? n * 4 + l : (3 - n) * 4 + l;
+          });
+          var row = ids.map(function (i) { return v[i]; }).filter(Boolean);
+          for (var i = 0; i < row.length - 1; i++)
+            if (row[i] === row[i + 1]) { row[i] *= 2; score += row[i]; row.splice(i + 1, 1); }
+          ids.forEach(function (id, n) { if (v[id] !== (row[n] || 0)) moved = true; v[id] = row[n] || 0; });
+        }
+        if (moved) { add(); draw(); }
+      };
+      add(); add(); draw();
+    }],
+
+    "Snake": ["🐍", function () {
+      var c = canvas().getContext("2d"), s = [[5, 6], [4, 6]], d = [1, 0], next = d, food = [8, 6];
+      var dirs = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
+      function hit(p) { return s.some(function (q) { return q[0] === p[0] && q[1] === p[1]; }); }
+      function draw() {
+        c.clearRect(0, 0, 240, 240);
+        c.fillStyle = "#2464b0"; s.forEach(function (p) { c.fillRect(p[0] * 20 + 1, p[1] * 20 + 1, 18, 18); });
+        c.fillStyle = "#e0405a"; c.fillRect(food[0] * 20 + 4, food[1] * 20 + 4, 12, 12);
+        say("Arrows or swipe. Score: " + (s.length - 2));
+      }
+      onKey = function (k) { var n = dirs[k]; if (n[0] + d[0] || n[1] + d[1]) next = n; };
+      timer = setInterval(function () {
+        d = next;
+        var h = [s[0][0] + d[0], s[0][1] + d[1]];
+        if (h[0] < 0 || h[1] < 0 || h[0] > 11 || h[1] > 11 || hit(h)) { clearInterval(timer); say("Game over! Score: " + (s.length - 2)); return; }
+        s.unshift(h);
+        if (h[0] === food[0] && h[1] === food[1]) { do { food = [rand(12), rand(12)]; } while (hit(food)); }
+        else s.pop();
+        draw();
+      }, 180);
+      draw();
+    }],
+
+    "Minesweeper": ["💣", function () {
+      var mines = null, over = false, flagging = false, opened = 0;
+      var cells = grid(9, 27, 81, function (i) { if (flagging) flag(i); else open(i); });
+      var toggle = make("button", area, "Flag mode: off");
+      toggle.onclick = function () { flagging = !flagging; toggle.textContent = "Flag mode: " + (flagging ? "on" : "off"); };
+      cells.forEach(function (b, i) { b.oncontextmenu = function (e) { e.preventDefault(); flag(i); }; });
+      function near(i) {
+        var out = [];
+        for (var y = -1; y < 2; y++) for (var x = -1; x < 2; x++) {
+          var a = i % 9 + x, b = Math.floor(i / 9) + y;
+          if ((x || y) && a >= 0 && a < 9 && b >= 0 && b < 9) out.push(b * 9 + a);
+        }
+        return out;
+      }
+      function flag(i) { var b = cells[i]; if (!over && !b.classList.contains("open")) b.textContent = b.textContent ? "" : "🚩"; }
+      function open(i) {
+        var b = cells[i];
+        if (over || b.textContent === "🚩" || b.classList.contains("open")) return;
+        if (!mines) mines = shuffle(Array.from({ length: 81 }, function (_, n) { return n; }).filter(function (n) { return n !== i; })).slice(0, 10);
+        if (mines.includes(i)) { over = true; mines.forEach(function (m) { cells[m].textContent = "💣"; }); say("Boom! Game over."); return; }
+        b.classList.add("open"); opened++;
+        var n = near(i).filter(function (j) { return mines.includes(j); }).length;
+        if (n) b.textContent = n; else near(i).forEach(open);
+        if (opened === 71) { over = true; say("You win!"); }
+      }
+      say("10 mines. Right-click or use flag mode to flag.");
+    }],
+
+    "Yahtzee": ["🎲", function () {
+  var names = ["Ones","Twos","Threes","Fours","Fives","Sixes","3 of a kind","4 of a kind","Full house","Sm. straight","Lg. straight","Yahtzee","Chance"];
+  var par = [2,4,7,10,13,16,22,13,18,24,20,12,22];
+  var cards = [{}, {}], bonus = [0, 0], dice = [1,1,1,1,1], held = [], rolls = 0, botTurn = false;
+
+  var row = make("div", area);
+  var diceButtons = dice.map(function (d, i) {
+    var b = make("button", row);
+    b.style.cssText = "font-size:34px; width:44px; height:48px; margin:2px; cursor:pointer;";
+    b.onclick = function () { if (!botTurn && rolls) { held[i] = !held[i]; draw(); } };
+    return b;
+  });
+  var rollButton = make("button", area);
+  var table = make("table", area);
+  table.style.cssText = "margin:8px auto; border-collapse:collapse;";
+
+  function score(d, c) {
+    var n = [0,0,0,0,0,0];
+    d.forEach(function (x) { n[x - 1]++; });
+    var sum = d.reduce(function (a, b) { return a + b; });
+    var most = Math.max.apply(null, n), run = 0, best = 0;
+    n.forEach(function (k) { run = k ? run + 1 : 0; best = Math.max(best, run); });
+    if (c < 6) return n[c] * (c + 1);
+    return [most >= 3 ? sum : 0, most >= 4 ? sum : 0, n.includes(3) && n.includes(2) ? 25 : 0,
+      best >= 4 ? 30 : 0, best >= 5 ? 40 : 0, most === 5 ? 50 : 0, sum][c - 6];
+  }
+  function total(p) {
+    var upper = 0, all = bonus[p];
+    for (var c in cards[p]) { all += cards[p][c]; if (c < 6) upper += cards[p][c]; }
+    return all + (upper >= 63 ? 35 : 0);
+  }
+  function roll() {
+    dice = dice.map(function (d, i) { return held[i] ? d : rand(6) + 1; });
+    rolls++; draw();
+  }
+  function bestCategory(d) {
+    var pick = -1, value = -999;
+    names.forEach(function (n, c) {
+      if (cards[1][c] === undefined && score(d, c) - par[c] > value) { pick = c; value = score(d, c) - par[c]; }
+    });
+    return [pick, value];
+  }
+  function take(p, c) {
+    if (score(dice, 11) && cards[p][11] === 50) bonus[p] += 100;
+    cards[p][c] = score(dice, c);
+    held = []; rolls = 0; botTurn = p === 0;
+    draw();
+    if (botTurn) setTimeout(botStep, 700);
+  }
+  function botStep() {
+    if (!table.isConnected) return;   // game was closed
+    if (rolls === 3) return take(1, bestCategory(dice)[0]);
+    if (rolls) {
+      var bestHold = [], bestValue = -9999;
+      for (var mask = 0; mask < 32; mask++) {
+        var sum = 0;
+        for (var t = 0; t < 80; t++)
+          sum += bestCategory(dice.map(function (d, i) { return mask >> i & 1 ? d : rand(6) + 1; }))[1];
+        if (sum > bestValue) { bestValue = sum; bestHold = [0,1,2,3,4].map(function (i) { return !!(mask >> i & 1); }); }
+      }
+      held = bestHold;
+      if (held.every(Boolean)) return take(1, bestCategory(dice)[0]);
+    }
+    roll();
+    setTimeout(botStep, 900);
+  }
+  function draw() {
+    diceButtons.forEach(function (b, i) {
+      b.textContent = rolls ? "⚀⚁⚂⚃⚄⚅"[dice[i] - 1] : "?";
+      b.style.background = held[i] ? "#ffe27a" : "#fff";
+    });
+    rollButton.textContent = "Roll (" + (3 - rolls) + " left)";
+    rollButton.disabled = botTurn || rolls === 3;
+    table.innerHTML = "<tr><th></th><th>You</th><th>Bot</th></tr>";
+    names.concat("Total").forEach(function (name, c) {
+      var tr = make("tr", table);
+      make("td", tr, name).style.textAlign = "left";
+      [0, 1].forEach(function (p) {
+        var td = make("td", tr);
+        td.style.cssText = "border:1px solid #a9c4e2; width:50px;";
+        if (c === 13) td.textContent = total(p);
+        else if (cards[p][c] !== undefined) td.textContent = cards[p][c];
+        else if (p === 0 && rolls && !botTurn) {
+          var b = make("button", td, String(score(dice, c)));
+          b.onclick = function () { take(0, c); };
+        }
+      });
+    });
+    var done = Object.keys(cards[0]).length === 13 && Object.keys(cards[1]).length === 13;
+    if (done) {
+      rollButton.disabled = true;
+      say(total(0) > total(1) ? "You win!" : total(0) < total(1) ? "Bot wins!" : "It's a tie!");
+    } else say(botTurn ? "Bot's turn..." : "Your turn. Click dice to hold them.");
+  }
+  rollButton.onclick = roll;
+  draw();
+}],
+
+    "Whack-a-mole": ["🔨", function () {
+      var score = 0, time = 30, up = -1;
+      var cells = grid(3, 75, 9, function (i) {
+        if (i !== up || !time) return;
+        score++; cells[i].style.background = ""; up = -1;
+        new Audio("music/squeak.mp3").play().catch(function () {});
+        say("Score: " + score + "  Time: " + time);
+      });
+      var ticks = 0;
+      timer = setInterval(function () {
+        if (++ticks % 4 === 0) time--;
+        if (ticks % 3 === 0) {
+          if (up >= 0) cells[up].style.background = "";
+          up = rand(9);
+          cells[up].style.background = '#fff url("images/mascot.png") top / cover';
+        }
+        if (!time) { clearInterval(timer); say("Time's up! Score: " + score); }
+        else say("Score: " + score + "  Time: " + time);
+      }, 250);
+      say("Click her when she pops up!");
+    }],
+
+    "Breakout": ["🧱", function () {
+      var el = canvas(), c = el.getContext("2d"), px = 95, x = 120, y = 200, dx = 2, dy = -3, bricks = [];
+      for (var r = 0; r < 4; r++) for (var k = 0; k < 6; k++) bricks.push({ x: k * 40 + 2, y: r * 14 + 20 });
+      el.onpointermove = el.onpointerdown = function (e) {
+        var box = el.getBoundingClientRect();
+        px = Math.max(0, Math.min(190, (e.clientX - box.left) * 240 / box.width - 25));
+      };
+      timer = setInterval(function () {
+        x += dx; y += dy;
+        if (x < 4 || x > 236) dx = -dx;
+        if (y < 4) dy = -dy;
+        if (dy > 0 && y > 222 && y < 230 && x > px - 3 && x < px + 53) { dy = -dy; dx = (x - px - 25) / 8; }
+        for (var i = 0; i < bricks.length; i++) {
+          var b = bricks[i];
+          if (x > b.x && x < b.x + 36 && y > b.y && y < b.y + 10) { bricks.splice(i, 1); dy = -dy; break; }
+        }
+        c.clearRect(0, 0, 240, 240);
+        c.fillStyle = "#2464b0"; bricks.forEach(function (b) { c.fillRect(b.x, b.y, 36, 10); });
+        c.fillRect(px, 226, 50, 6);
+        c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill();
+        if (!bricks.length || y > 240) { clearInterval(timer); say(bricks.length ? "Game over!" : "You win!"); }
+      }, 20);
+      say("Move the paddle with the mouse or your finger.");
+    }],
+  };
+
+  function start(name) {
+    clearInterval(timer); onKey = null; area.innerHTML = "";
+    $("menu").style.display = "none"; $("game").style.display = "block";
+    $("again").onclick = function () { this.blur(); start(name); };
+    games[name][1]();
+  }
+  window.closeGame = function () {
+    clearInterval(timer); onKey = null; area.innerHTML = "";
+    $("game").style.display = "none"; $("menu").style.display = "block";
+  };
+  Object.keys(games).forEach(function (name) {
+    var a = make("a", $("menu")); a.href = "#";
+    make("div", a, games[name][0]).className = "thumb";
+    a.append(name);
+    a.onclick = function () { start(name); return false; };
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (onKey && e.key.startsWith("Arrow")) { e.preventDefault(); onKey(e.key.slice(5)); }
+  });
+  area.addEventListener("pointerdown", function (e) { startX = e.clientX; startY = e.clientY; });
+  area.addEventListener("pointerup", function (e) {
+    var x = e.clientX - startX, y = e.clientY - startY;
+    if (onKey && Math.max(Math.abs(x), Math.abs(y)) > 30)
+      onKey(Math.abs(x) > Math.abs(y) ? (x > 0 ? "Right" : "Left") : (y > 0 ? "Down" : "Up"));
+  });
+})();
+</script>
+          </td>
+
+<!-- MUSIC BAR -->
+<style>
+  #player { position:absolute; z-index:20; width:320px; height:28px; box-sizing:border-box;
+    display:flex; align-items:center; gap:4px; padding:0 6px;
+    background:url("images/tab.png") repeat-x; border:1px solid #000;
+    box-shadow:0 0 10px rgba(0,0,0,0.75); font:bold 12px Arial; color:#fff; }
+  #title { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #player button { width:24px; height:20px; padding:0; cursor:pointer; color:#1d4f91;
+    background:linear-gradient(#fff,#cfe2f8); border:1px solid #123a73; font:10px "Segoe UI Symbol", Arial; }
+</style>
+<div id="player">
+  <span id="title"></span>
+  <button title="Previous" onclick="change(-1)">&#9198;</button>
+  <button title="Play/Pause" id="playbtn" onclick="if (music.paused) music.play(); else music.pause();">&#9654;</button>
+  <button title="Next" onclick="change(1)">&#9197;</button>
+</div>
+<audio id="music"></audio>
+
+<script>
+  var tracks = `
+8 Ball
+A Bitch Iz A Bitch
+Are You The One
+Bad girls
+Big Poppa (2005 Remaster)
+Bonecrusher
+Caipirinha (IOSYS Remix)
+cassie
+Cemetry Gates (2011 Remaster)
+Covet
+Deep Fried Frenz
+DONT BOTHER ME (CAUTION).
+Don't Talk (Put Your Head On My Shoulder) (Stereo)
+Eat Meat & Kill
+FAKE PROMISE
+Fazers
+Hand in Glove (2011 Remaster)
+HAPPY ANGEL (Beatmania Version)
+honeydew blue (Remastered)
+I am not a Robot
+i think i think too much
+I WANT TO BE A PUPPY AND I WANT TO GET BONED
+In the dead of winter
+Instant Cytron - My Melodies
+INTO YOUR HEART (Ruffage remix) -Full Version-
+J4u
+Jazz (We've Got)
+Kao Dekai
+Kujibiki Unbalance
+KumaKumaQ
+Leave it to Piyoko! ED
+Let It Enfold You
+Long Kiss Goodnight (2014 Remaster)
+Look at me tenderly
+Love Shine -Full Version-
+Machine Gun Funk (2005 Remaster)
+Marmalade Reverie
+Nana+
+No More Questions
+Not Like The Other Girls
+Parental Discretion Iz Advised
+PARTY NIGHT
+Peropero chucchu peroricchu!
+Phantom Limb
+Playa Hater (2014 Remaster)
+Please, Please, Please, Let Me Get What I Want (2011 Remaster)
+Rap Promoter
+Rapp Snitch Knishes
+Red Zone -Full Version-
+retrace
+She Works Out Too Much
+SHESHOMELESS
+Shinde Shimau to wa Nasakenai!
+Signs
+SILVER DREAM
+silverhammer
+Sollux's Theme - Last Frontier
+Sorry For Party Rocking
+Sorry Louie
+Spin the disc
+Step!
+SUNKiSS DROP -Alison Side-
+Super Driver
+Tiny Little Adiantum
+True Love
+When Can I See You Again
+Woof Woof
+`.trim().split("\n").map(function (line) {
+  var name = line.trim();
+  return [name, "music/" + encodeURIComponent(name) + ".mp3"];
+});
+  var music = document.getElementById("music");
+  var player = document.getElementById("player");
+  var current = 0, played = [];
+  music.volume = 0.3;
+
+  function load(n) {
+    current = n;
+    music.src = tracks[n][1];
+    document.getElementById("title").textContent = tracks[n][0];
+  }
+  function change(step) {
+    var n = current;
+    if (step > 0) {
+      played.push(current);
+      while (tracks.length > 1 && n === current) n = Math.floor(Math.random() * tracks.length);
+    } else if (played.length) n = played.pop();
+    load(n);
+    music.play();
+  }
+  music.onended = function () { change(1); };
+  music.onplay = function () { document.getElementById("playbtn").innerHTML = "&#10074;&#10074;"; };
+  music.onpause = function () { document.getElementById("playbtn").innerHTML = "&#9654;"; };
+
+  function dock() {
+    var box = document.querySelector("body > table").getBoundingClientRect();
+    player.style.left = box.left + scrollX + "px";
+    player.style.top = Math.max(0, box.top + scrollY - player.offsetHeight) + "px";
+  }
+  window.addEventListener("resize", dock);
+  window.addEventListener("load", dock);
+  dock();
+  load(Math.floor(Math.random() * tracks.length));
+</script>
+
+<img src="images/mascot.png" alt=""
+  style="position: fixed; right: 59px; bottom: 0; width: 200px; z-index: 10; cursor: pointer; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.5));"
+  onclick="squeak.currentTime = 0; squeak.play();">
+<audio id="squeak" src="music/squeak.mp3" preload="auto"></audio>
+
+<script>
+  function tick() {
+    var d = new Date();
+    function two(n) { return String(n).padStart(2, "0"); }
+    document.getElementById("clock").textContent =
+      two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds());
+  }
+  tick();
+  setInterval(tick, 1000);
+</script>
+<script src="theme.js"></script>
+</body>
+</html>
