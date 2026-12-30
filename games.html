@@ -300,17 +300,26 @@ td[background="images/head.png"] { background-size: 100% 100%; }
       combo++; maxCombo = Math.max(maxCombo, combo);
       points += value; score += value * 100 + combo * 5;
     }
-    function hit(lane) {
-      if (lane < 0 || lane > 3 || song.paused) return;
-      flash[lane] = 7;
-      var now = song.currentTime;
-      if (record) { recorded.push([Math.round(now * 100), lane]); return; }
-      var i = notes.findIndex(function (n) { return n[1] === lane && Math.abs(n[0] - now) < 0.18; });
-      if (i < 0) { combo = 0; return; }
-      var off = Math.abs(notes[i][0] - now);
-      notes.splice(i, 1);
-      count(off < 0.05 ? "Perfect" : off < 0.1 ? "Great" : "Good");
-    }
+    var bursts = [], judgeAt = 0, judged = 0, lastAudio = -1, stamp = 0;
+
+// smooths out the audio clock, which can update in steps
+function clock() {
+  if (song.paused) return song.currentTime;
+  if (song.currentTime !== lastAudio) { lastAudio = song.currentTime; stamp = performance.now(); }
+  return lastAudio + Math.min(0.05, (performance.now() - stamp) / 1000);
+}
+function hit(lane) {
+  if (lane < 0 || lane > 3 || song.paused) return;
+  flash[lane] = 10;
+  var now = clock();
+  if (record) { recorded.push([Math.round(now * 100), lane]); return; }
+  var i = notes.findIndex(function (n) { return n[1] === lane && Math.abs(n[0] - now) < 0.18; });
+  if (i < 0) { combo = 0; return; }
+  var off = Math.abs(notes[i][0] - now);
+  notes.splice(i, 1);
+  count(off < 0.05 ? "Perfect" : off < 0.1 ? "Great" : "Good");
+  bursts.push({ lane: lane, at: performance.now(), colour: off < 0.05 ? "#8ff0ff" : off < 0.1 ? "#9dff9d" : "#ffe27a" });
+}
     keyAction = function (key, e) {
       if (key === "Escape") return menu();
       var lane = keys.indexOf(key);
@@ -393,6 +402,62 @@ td[background="images/head.png"] { background-size: 100% 100%; }
   box.querySelector(".r-title").textContent = s.title;
   button("Retry", box, function () { play(s, level, record); });
   button("Song select", box, menu);
+  // ---- results animations ----
+  var fx = make("style", box);
+  fx.textContent =
+    "#area .results{position:relative}" +
+    "@keyframes rDown{from{opacity:0;transform:translateY(-40px)}}" +
+    "@keyframes rRight{from{opacity:0;transform:translateX(70px)}}" +
+    "@keyframes rLeft{from{opacity:0;transform:translateX(-70px)}}" +
+    "@keyframes rStamp{from{opacity:0;transform:scale(4) rotate(-40deg)}}" +
+    "@keyframes rPulse{50%{transform:scale(1.08)}}" +
+    "@keyframes rFall{to{transform:translateY(650px) rotate(600deg)}}" +
+    ".r-top{position:relative;animation:rDown .4s both}" +
+    ".r-side>*{animation:rRight .4s both}" +
+    ".r-side>*:nth-child(2){animation-delay:.1s}.r-side>*:nth-child(3){animation-delay:.2s}.r-side>*:nth-child(4){animation-delay:.3s}" +
+    "#area .results img.r-girl{animation:rLeft .5s .2s both}" +
+    ".r-grade{position:absolute;right:8px;top:2px;width:44px;height:44px;line-height:44px;border-radius:50%;border:3px solid #fff;" +
+    "background:linear-gradient(#8ff0ff,#2364b4);font:italic bold 30px Arial;animation:rStamp .5s 1.3s both}" +
+    ".r-banner{font:italic bold 24px Arial;color:#ffe27a;animation:rPulse .8s 1.4s infinite}" +
+    ".r-bit{position:absolute;top:-12px;width:7px;height:11px;pointer-events:none;animation:rFall linear forwards}";
+
+  make("div", box.querySelector(".r-top"), grade).className = "r-grade";
+
+  if (total && tally.Miss === 0) {
+    var banner = make("div", box, tally.Perfect === total ? "ALL PERFECT!" : "FULL COMBO!");
+    banner.className = "r-banner";
+    box.insertBefore(banner, box.querySelector(".r-main"));
+  }
+
+  // numbers count up
+  var cards = box.querySelectorAll(".r-card");
+  var counters = [[cards[0].firstChild, score, 8], [cards[1].firstChild, maxCombo, 0]];
+  ["Perfect", "Great", "Good", "Miss"].forEach(function (k, i) {
+    counters.push([cards[1].querySelectorAll(".r-row")[i].lastChild, tally[k], 4]);
+  });
+  var meter = box.querySelector(".r-meter i"), begun = performance.now();
+  (function step() {
+    var p = Math.min(1, (performance.now() - begun) / 1300), eased = 1 - Math.pow(1 - p, 3);
+    counters.forEach(function (n) {
+      var value = Math.round(n[1] * eased);
+      n[0].innerHTML = n[2] ? pad(value, n[2]) : value;
+    });
+    meter.style.width = percent * eased + "%";
+    if (p < 1 && box.isConnected) requestAnimationFrame(step);
+  })();
+
+  // confetti for a good result
+  if (record_ || grade === "S" || grade === "A") {
+    for (var i = 0; i < 40; i++) {
+      var bit = make("span", box);
+      bit.className = "r-bit";
+      bit.style.left = Math.random() * 100 + "%";
+      bit.style.background = ["#8ff0ff", "#ffe27a", "#fff", "#4b87cd"][i % 4];
+      bit.style.animationDuration = 2 + Math.random() * 2 + "s";
+      bit.style.animationDelay = 1 + Math.random() + "s";
+    }
+  }
+
 }
 
     song.onended = results;
@@ -400,22 +465,60 @@ td[background="images/head.png"] { background-size: 100% 100%; }
     song.play().catch(function () { say("Click the game to start."); });
 
     timer = setInterval(function () {
-      var now = song.currentTime;
-      while (notes.length && now - notes[0][0] > 0.18) { notes.shift(); count("Miss"); }
-      c.fillStyle = "#0b1f48"; c.fillRect(0, 0, 240, 360);
-      c.fillStyle = "#132d63"; c.fillRect(0, 0, 60, 360); c.fillRect(120, 0, 60, 360);
-      for (var i = 0; i < 4; i++) { arrow(c, i, 50, flash[i] > 0 ? "lit" : "target"); if (flash[i] > 0) flash[i]--; }
-      for (var n = 0; n < notes.length; n++) {
-        var y = 50 + (notes[n][0] - now) * speed;
-        if (y > 390) break;
-        arrow(c, notes[n][1], y, "note");
-      }
-      c.textAlign = "center"; c.fillStyle = "#fff"; c.font = "bold 24px Arial";
-      c.fillText(record ? "Recording: " + recorded.length : judge, 120, 180);
-      if (combo > 1) c.fillText(combo + " combo", 120, 210);
-      c.fillStyle = "#ffe27a"; c.fillRect(0, 0, 240 * (now / song.duration || 0), 5);
-      say(s.title + " - " + levels[level] + (record ? "" : "   Score: " + score));
-    }, 16);
+  var now = clock(), t = performance.now();
+  while (notes.length && now - notes[0][0] > 0.18) { notes.shift(); count("Miss"); }
+  c.fillStyle = "#0b1f48"; c.fillRect(0, 0, 240, 360);
+  c.fillStyle = "#132d63"; c.fillRect(0, 0, 60, 360); c.fillRect(120, 0, 60, 360);
+
+  for (var i = 0; i < 4; i++) {
+    var f = flash[i] / 10;
+    if (f > 0) {
+      var glow = c.createLinearGradient(0, 0, 0, 260);
+      glow.addColorStop(0, "rgba(143,240,255," + f * 0.5 + ")"); glow.addColorStop(1, "rgba(143,240,255,0)");
+      c.fillStyle = glow; c.fillRect(i * 60, 0, 60, 260);
+    }
+    c.save();
+    c.translate(i * 60 + 30, 50); c.scale(1 - f * 0.18, 1 - f * 0.18); c.translate(-(i * 60 + 30), -50);
+    arrow(c, i, 50, f > 0.3 ? "lit" : "target");
+    c.restore();
+    if (flash[i] > 0) flash[i]--;
+  }
+  for (var n = 0; n < notes.length; n++) {
+    var y = 50 + (notes[n][0] - now) * speed;
+    if (y > 390) break;
+    arrow(c, notes[n][1], y, "note");
+  }
+
+  bursts = bursts.filter(function (b) { return t - b.at < 250; });
+  bursts.forEach(function (b) {
+    var p = (t - b.at) / 250;
+    c.globalAlpha = 1 - p; c.strokeStyle = b.colour; c.lineWidth = 5;
+    c.beginPath(); c.arc(b.lane * 60 + 30, 50, 18 + p * 26, 0, 7); c.stroke();
+    c.globalAlpha = 1;
+  });
+
+  var total_ = tally.Perfect + tally.Great + tally.Good + tally.Miss;
+  if (total_ !== judged) { judged = total_; judgeAt = t; }
+  var age = Math.min(1, (t - judgeAt) / 120);
+  var colours = { Perfect: "#8ff0ff", Great: "#9dff9d", Good: "#ffe27a", Miss: "#ff8a9a" };
+  c.textAlign = "center";
+  if (t - judgeAt < 600 || !judged) {
+    c.save();
+    c.translate(120, 180); c.scale(1.5 - age * 0.5, 1.5 - age * 0.5);
+    c.globalAlpha = judged ? Math.min(1, (600 - (t - judgeAt)) / 200) : 1;
+    c.font = "italic bold 28px Arial"; c.lineWidth = 4; c.strokeStyle = "#000";
+    var word = record ? "Recording: " + recorded.length : judge;
+    c.strokeText(word, 0, 0);
+    c.fillStyle = colours[judge] || "#fff"; c.fillText(word, 0, 0);
+    c.restore();
+  }
+  if (combo > 1) {
+    c.fillStyle = "#fff"; c.font = "bold " + (22 + (1 - age) * 10) + "px Arial";
+    c.fillText(combo + " combo", 120, 215);
+  }
+  c.fillStyle = "#ffe27a"; c.fillRect(0, 0, 240 * (now / song.duration || 0), 5);
+  say(s.title + " - " + levels[level] + (record ? "" : "   Score: " + score));
+}, 16);
   }
 
   menu();
@@ -673,6 +776,11 @@ td[background="images/head.png"] { background-size: 100% 100%; }
 })();
 </script>
           </td>
+      </tr>
+    </table>
+    <br>
+  </td></tr>
+</table>
 
 <img src="images/mascot.png" alt=""
   style="position: fixed; right: 59px; bottom: 0; width: 200px; z-index: 10; cursor: pointer; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.5));"
