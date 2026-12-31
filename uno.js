@@ -1,4 +1,4 @@
-// Uno against Kohaku. Replaces Whack-a-mole on games.html. Load after the games script.
+// Uno against up to three characters (needs cast.js). Replaces Whack-a-mole on games.html. Load after the games script.
 (function () {
   var menu = document.getElementById("menu"), game = document.getElementById("game"),
       area = document.getElementById("area"), msg = document.getElementById("msg");
@@ -13,6 +13,10 @@
     ".u-say::before, .u-say::after { content: ''; position: absolute; top: 100%; left: 70px; border-style: solid; border-color: transparent; }",
     ".u-say::before { border-width: 15px 12px 0 0; border-top-color: #000; }",
     ".u-say::after { border-width: 12px 9px 0 0; border-top-color: #ffffe1; margin-left: 1px; }",
+    ".u-foes { display: flex; justify-content: center; align-items: flex-end; gap: 6px; }",
+    ".u-seat { width: 165px; font: 12px Arial; color: #1d4f91; }",
+    ".u-seat img { display: block; height: 130px; margin: 0 auto; }",
+    ".u-foe b { display: block; }",
     ".u-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 8px 0; }",
     ".u-card { position: relative; flex: none; width: 58px; height: 87px; border: 3px solid #fff; border-radius: 8px; box-shadow: 0 3px 7px #0007; overflow: hidden; background-size: 100% 100%; font: italic bold 28px Arial; color: #fff; }",
     ".u-red { --c: #d8343f; } .u-blue { --c: #2373d0; } .u-green { --c: #2f9e58; } .u-yellow { --c: #e6a800; } .u-wild { --c: #222; }",
@@ -32,23 +36,8 @@
   ].join("\n");
   document.head.appendChild(css);
 
-  var lines = {
-    start: [["happy", "Ahaa, a challenger! I'll shuffle. Don't worry, I didn't peek... much."], ["idle", "Shall we play? Loser does the dishes~"]],
-    skip: [["sly", "Oh dear, you seem to have lost your turn."], ["happy", "My turn again! How lucky."]],
-    draw: [["sly", "A little present for you. Please, take it~"], ["happy", "More cards for you! Aren't I generous?"]],
-    hurt: [["shock", "Eh?! That's so cruel!"], ["worried", "And after I made you such nice tea..."]],
-    wild: [["point", "I declare a new colour!"], ["sly", "Let's change the mood, shall we?"]],
-    stuck: [["smile", "Nothing to play? Take your time drawing."], ["worried", "Oh my, this pile and I are becoming friends."]],
-    uno: [["point", "UNO! Watch closely now~"]],
-    yourUno: [["shock", "Already?! I must do something."]],
-    caught: [["sly", "You forgot to say Uno! Two cards, please~"]],
-    win: [["happy", "I win! Ahaha, better luck next time."], ["sly", "Just as I planned."]],
-    lose: [["worried", "You beat me... Please don't tell Hisui-chan."], ["shock", "I lost? I demand a rematch!"]],
-    move: [["idle", "Hmm, this one, I think."], ["smile", "Your turn!"], ["idle", "Fufu."]],
-    poke: [["point", "No peeking at my cards!"], ["smile", "Yes? Did you need something?"]]
-  };
   var colours = ["red", "blue", "green", "yellow"];
-  var deck, pile, mine, hers, colour, turn, over, drawn, calledUno, choosing, round = 0, face, bubble, foe, note;
+  var deck, pile, seats, colour, turn, dir, over, drawn, calledUno, choosing, round = 0, table, board;
 
   function el(tag, parent, cls, text) {
     var e = document.createElement(tag);
@@ -58,24 +47,8 @@
     return e;
   }
   function say(t) { msg.textContent = t; }
-  var HOLD = 4000, shownAt = 0, waiting;   // HOLD: shortest time a line stays up (milliseconds)
-  function talk(kind) {
-    var urgent = /^(start|win|lose|draw|poke)$/.test(kind) && !(kind === "draw");
-    var wait = HOLD - (Date.now() - shownAt);
-    if (!urgent && wait > 0) {
-      if (/^(move|idle|stuck)$/.test(kind)) return;   // skip small talk
-      clearTimeout(waiting);
-      waiting = setTimeout(function () { talk(kind); }, wait);
-      return;
-    }
-    clearTimeout(waiting);
-    shownAt = Date.now();
-    var list = lines[kind], line = list[Math.floor(Math.random() * list.length)];
-    face.src = "images/kohaku-" + line[0] + ".png";
-    bubble.textContent = line[1];
-    bubble.animate([{ transform: "scale(.7)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 200);
-  }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function any(a) { return a[Math.floor(Math.random() * a.length)]; }
   function newDeck() {
     var d = [];
     colours.forEach(function (c) {
@@ -84,70 +57,97 @@
     for (var i = 0; i < 4; i++) d.push({ c: "wild", v: "★" }, { c: "wild", v: "+4" });
     return shuffle(d);
   }
-  function take(hand, n) {
+  function take(seat, n) {
     for (var i = 0; i < n; i++) {
-      if (!deck.length) { deck = shuffle(pile.splice(0, pile.length - 1)); }
-      if (deck.length) hand.push(deck.pop());
+      if (!deck.length) deck = shuffle(pile.splice(0, pile.length - 1));
+      if (deck.length) seats[seat].hand.push(deck.pop());
     }
   }
-  function fits(card) { return card.c === "wild" || card.c === colour || card.v === pile[pile.length - 1].v; }
+  function fits(c) { return c.c === "wild" || c.c === colour || c.v === pile[pile.length - 1].v; }
   function later(fn, ms) {
-    var mineRound = round;
-    setTimeout(function () { if (mineRound === round && foe.isConnected && game.style.display !== "none") fn(); }, ms);
+    var mine = round;
+    setTimeout(function () { if (mine === round && board.isConnected && game.style.display !== "none") fn(); }, ms);
+  }
+  function after(step) { return (turn + dir * step + seats.length * 2) % seats.length; }
+
+  // speech balloons: each opponent has their own, and keeps a line up long enough to read
+  function show(seat, line, urgent) {
+    var s = seats[seat];
+    if (!s || !s.who) return;
+    var wait = 3000 - (Date.now() - s.at);
+    clearTimeout(s.wait);
+    if (!urgent && wait > 0) { s.wait = setTimeout(function () { show(seat, line, true); }, wait); return; }
+    s.at = Date.now();
+    s.face.src = line.src;
+    s.bubble.textContent = line.text;
+    s.bubble.animate([{ transform: "scale(.7)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 200);
+  }
+  function talk(seat, kind, urgent) { if (seats[seat].who) show(seat, Cast.line(seats[seat].who, kind, "Uno"), urgent); }
+  // a attacks b: each reacts to the other in their own way
+  function attack(a, b) {
+    var A = seats[a].who, B = seats[b].who;
+    if (A && B) {
+      show(a, Cast.bond(A, B, 0), true);
+      later(function () { show(b, Cast.bond(B, A, 1), true); }, 900);
+    } else if (A) talk(a, "attack", true);
+    else talk(b, "hurt", true);
   }
 
-  // who is "you" or "her"; chosen is the colour picked for a wild card
-  function play(hand, index, chosen) {
-    var card = hand.splice(index, 1)[0], you = hand === mine, other = you ? hers : mine;
-    pile.push(card);
-    colour = card.c === "wild" ? chosen : card.c;
+  function play(index, chosen) {
+    var me = turn, hand = seats[me].hand, c = hand.splice(index, 1)[0];
+    pile.push(c);
+    colour = c.c === "wild" ? chosen : c.c;
     drawn = null;
-    var penalty = card.v === "+2" ? 2 : card.v === "+4" ? 4 : 0;
-    take(other, penalty);
-    var again = penalty || card.v === "⊘" || card.v === "⇄";
+    if (c.v === "⇄" && seats.length > 2) dir = -dir;
+    var victim = after(1), penalty = c.v === "+2" ? 2 : c.v === "+4" ? 4 : 0;
+    var skips = penalty || c.v === "⊘" || (c.v === "⇄" && seats.length === 2);
+    take(victim, penalty);
     if (!hand.length) {
       over = true;
-      talk(you ? "lose" : "win");
+      var others = seats.map(function (s, i) { return i; }).filter(function (i) { return i && i !== me; });
+      if (me) talk(me, "win", true);
+      others.forEach(function (i) {
+        if (me) show(i, Cast.bond(seats[i].who, seats[me].who, 2), true); else talk(i, "lose", true);
+      });
       draw(true);
-      say(you ? "You win!" : "Bot wins!");
-      return;
+      return say(me ? "Bot wins! " + Cast.name(seats[me].who) + " takes the round." : "You win!");
     }
-    if (you && hand.length === 1 && !calledUno) { take(mine, 2); talk("caught"); }
-    else if (penalty) talk(you ? "hurt" : "draw");
-    else if (hand.length === 1) talk(you ? "yourUno" : "uno");
-    else if (again) talk(you ? "hurt" : "skip");
-    else if (card.c === "wild") talk("wild");
-    else if (!you) talk("move");
+    var caught = !me && hand.length === 1 && !calledUno;
+    if (caught) { take(0, 2); say("You forgot to call Uno!"); }
+    if (skips) attack(me, victim);
+    else if (hand.length === 1 && me) talk(me, "uno", true);
+    else if (c.c === "wild" && me) talk(me, "wild");
+    else if (me) { if (Math.random() < 0.5) talk(me, "move"); }
+    else if (Math.random() < 0.5) talk(1 + Math.floor(Math.random() * (seats.length - 1)), "move");
     calledUno = false;
-    turn = again ? (you ? "you" : "her") : (you ? "her" : "you");
+    turn = after(skips ? 2 : 1);
     draw(true);
-    if (turn === "her") later(herTurn, 1100);
+    if (turn) later(botTurn, 1800);
   }
-  function herColour() {
-    var best = colours[0], most = -1;
-    colours.forEach(function (c) {
-      var n = hers.filter(function (x) { return x.c === c; }).length;
-      if (n > most) { most = n; best = c; }
-    });
-    return best;
+  function bestColour(hand) {
+    return colours.slice().sort(function (a, b) {
+      function n(x) { return hand.filter(function (c) { return c.c === x; }).length; }
+      return n(b) - n(a);
+    })[0];
   }
-  function herTurn() {
-    var options = hers.map(function (c, i) { return i; }).filter(function (i) { return fits(hers[i]); });
+  function pass() { drawn = null; choosing = null; turn = after(1); draw(); if (turn) later(botTurn, 1800); }
+  function botTurn() {
+    var hand = seats[turn].hand;
+    var options = hand.map(function (c, i) { return i; }).filter(function (i) { return fits(hand[i]); });
     if (!options.length) {
-      take(hers, 1);
-      if (fits(hers[hers.length - 1])) return play(hers, hers.length - 1, herColour());
-      talk("stuck"); turn = "you"; return draw();
+      take(turn, 1);
+      if (hand.length && fits(hand[hand.length - 1])) return play(hand.length - 1, bestColour(hand));
+      talk(turn, "stuck");
+      return pass();
     }
-    // save wild cards; get nasty when you are nearly out
+    var danger = seats[after(1)].hand.length < 4;
     function worth(i) {
-      var c = hers[i], attack = /\+|⊘|⇄/.test(c.v);
-      return (c.c === "wild" ? -5 : 0) + (attack ? (mine.length < 4 ? 8 : 1) : 0) +
-        hers.filter(function (x) { return x.c === c.c; }).length + Math.random();
+      var c = hand[i];
+      return (c.c === "wild" ? -5 : 0) + (/\+|⊘|⇄/.test(c.v) ? (danger ? 8 : 1) : 0) + Math.random() * 3;
     }
     options.sort(function (a, b) { return worth(b) - worth(a); });
-    play(hers, options[0], herColour());
+    play(options[0], bestColour(hand));
   }
-
   // YOUR OWN CARD ART: images/uno/<name>.png replaces the built-in design.
   // Names: back, red-7, blue-skip, green-reverse, yellow-draw2, wild, wild4,
   // or just red, blue, green, yellow to use one blank design per colour.
@@ -191,90 +191,90 @@
     return e;
   }
 
+  // cards and pile, redrawn after every move (balloons and portraits stay put)
   function draw(animate) {
-    area.innerHTML = "";
-    var theirs = el("div", area, "u-row");
-    hers.forEach(function () { back(theirs, " u-small"); });
-    el("b", theirs, "", " " + hers.length);
-
-    var table = el("div", area, "u-row");
-    table.style.gap = "22px";
-    var stack = back(table, turn === "you" && !drawn && !over ? " u-play" : "", "DRAW");
+    table.innerHTML = "";
+    var you = seats[0].hand, mineTurn = !over && turn === 0;
+    seats.forEach(function (s, i) {
+      if (!i) return;
+      s.count.textContent = (turn === i && !over ? "▶ " : "") + Cast.name(s.who) + ": " + s.hand.length + " cards";
+    });
+    var mid = el("div", table, "u-row");
+    mid.style.gap = "22px";
+    var stack = back(mid, mineTurn && !drawn ? " u-play" : "", "DRAW");
     stack.onclick = function () {
-      if (over || turn !== "you" || drawn || choosing !== null) return;
-      take(mine, 1);
-      var last = mine[mine.length - 1];
-      if (last && fits(last)) { drawn = last; draw(); }
-      else { turn = "her"; talk("stuck"); draw(); later(herTurn, 1100); }
+      if (over || turn !== 0 || drawn || choosing !== null) return;
+      take(0, 1);
+      var last = you[you.length - 1];
+      if (last && fits(last)) { drawn = last; draw(); } else pass();
     };
-    var top = pile[pile.length - 1];
-    var shown = card(table, { c: top.c, v: top.v });
-    if (animate) shown.animate([{ transform: "translateY(" + (turn === "you" ? -50 : 50) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], 250);
-    var dot = el("div", table, "u-pick u-" + colour);
-    dot.title = "Colour in play: " + colour;
-    dot.style.cssText = "border-radius:50%; cursor:default";
+    var top = pile[pile.length - 1], shown = card(mid, { c: top.c, v: top.v });
+    if (animate) shown.animate([{ transform: "scale(1.5)", opacity: 0 }, { transform: "none", opacity: 1 }], 250);
+    el("div", mid, "u-pick u-" + colour).style.borderRadius = "50%";
 
     if (choosing !== null) {
-      var picker = el("div", area, "u-row");
+      var picker = el("div", table, "u-row");
       el("b", picker, "", "Pick a colour: ");
       colours.forEach(function (c) {
-        var p = el("div", picker, "u-pick u-" + c);
-        p.title = c;
-        p.onclick = function () { var i = choosing; choosing = null; play(mine, i, c); };
+        el("div", picker, "u-pick u-" + c).onclick = function () { var i = choosing; choosing = null; play(i, c); };
       });
     }
-
-    var row = el("div", area, "u-row");
-    mine.forEach(function (c, i) {
-      var ok = !over && turn === "you" && choosing === null && fits(c) && (!drawn || c === drawn);
+    var row = el("div", table, "u-row");
+    you.forEach(function (c, i) {
+      var ok = mineTurn && choosing === null && fits(c) && (!drawn || c === drawn);
       var e = card(row, c, ok ? " u-play" : " u-no");
       if (ok) e.onclick = function () {
-        if (c.c === "wild" && mine.length > 1) { choosing = i; draw(); }
-        else play(mine, i, c.c === "wild" ? colour : c.c);
+        if (c.c === "wild" && you.length > 1) { choosing = i; draw(); } else play(i, c.c === "wild" ? colour : c.c);
       };
     });
-
-    var controls = el("div", area);
-    if (!over && turn === "you") {
-      if (mine.length === 2) {
-        var uno = el("button", controls, "", calledUno ? "UNO called!" : "Call UNO!");
-        uno.onclick = function () { calledUno = true; draw(); };
-      }
-      if (drawn) {
-        var pass = el("button", controls, "", "Keep it and pass");
-        pass.onclick = function () { drawn = null; choosing = null; turn = "her"; draw(); later(herTurn, 900); };
-      }
-    }
-    if (!over) say(turn === "you" ? "Your turn. " + colour.toUpperCase() + " is in play." : "Kohaku is thinking...");
+    var controls = el("div", table);
+    if (mineTurn && you.length === 2) el("button", controls, "", calledUno ? "UNO called!" : "Call UNO!").onclick = function () { calledUno = true; draw(); };
+    if (mineTurn && drawn) el("button", controls, "", "Keep it and pass").onclick = pass;
+    if (!over) say(turn === 0 ? "Your turn. " + colour.toUpperCase() + " is in play." : Cast.name(seats[turn].who) + " is thinking...");
   }
 
   function close() {
     round++;
     game.classList.remove("has-uno");
-    if (foe) foe.remove();
+    if (board) board.remove();
+    board = null;
+  }
+  function deal(chosen) {
+    close();
+    area.innerHTML = "";
+    var solo = chosen.length === 1;
+    if (solo) game.classList.add("has-uno");
+    board = el("div", area);
+    var foes = el("div", solo ? game : board, solo ? "u-foe" : "u-foes");
+    if (solo) { board.remove(); board = foes; }
+    table = el("div", area);
+    seats = [{ hand: [] }];
+    chosen.forEach(function (who) {
+      var box = el("div", foes, solo ? "" : "u-seat");
+      var s = { who: who, hand: [], at: 0 };
+      s.bubble = el("div", box, "c-say");
+      s.face = el("img", box);
+      s.face.alt = Cast.name(who);
+      s.count = el("b", box);
+      seats.push(s);
+    });
+    deck = newDeck(); pile = [];
+    turn = 0; dir = 1; over = false; drawn = null; calledUno = false; choosing = null;
+    seats.forEach(function (s, i) { take(i, 7); });
+    pile = deck.splice(deck.findIndex(function (c) { return /^\d$/.test(c.v); }), 1);
+    colour = pile[0].c;
+    chosen.forEach(function (who, i) { talk(i + 1, "start", true); seats[i + 1].at = 0; });
+    draw();
+    document.getElementById("again").onclick = function () { this.blur(); deal(chosen); };
   }
   function start() {
     close();
     menu.style.display = "none";
     game.style.display = "block";
-    game.classList.add("has-uno");
-    area.innerHTML = "";
-    foe = el("div", game, "u-foe");
-    bubble = el("div", foe, "u-say");
-    face = el("img", foe);
-    face.alt = "Kohaku";
-    face.onclick = function () { talk("poke"); };
-    deck = newDeck(); mine = []; hers = []; pile = [];
-    turn = "you"; over = false; drawn = null; calledUno = false; choosing = null;
-    take(mine, 7); take(hers, 7);
-    var first = deck.findIndex(function (c) { return /^\d$/.test(c.v); });
-    pile = deck.splice(first, 1);
-    colour = pile[0].c;
-    talk("start");
-    draw();
+    say("Uno");
     document.getElementById("again").onclick = function () { this.blur(); start(); };
+    Cast.pick(area, 3, deal);
   }
-
   // swap the Whack-a-mole thumbnail for Uno
   var link = document.createElement("a");
   link.href = "#";

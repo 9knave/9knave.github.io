@@ -38,44 +38,8 @@
   game.appendChild(foe);
   var bubble = foe.firstChild, face = foe.querySelector("img");
 
-  var hisui = {
-    start: [["idle", "I will be your opponent. Please take your time."], ["idle", "Shall we begin, Master?"]],
-    move: [["think", "I see..."], ["think", "Please allow me a moment."], ["idle", "A careful choice."], ["idle", "..."]],
-    danger: [["worried", "Ah... that is a problem."], ["serious", "I noticed that, Master."]],
-    ahead: [["happy", "It appears I am ahead. Forgive me."], ["serious", "I will not hold back. It would be rude."]],
-    behind: [["worried", "You are doing very well."], ["think", "I must try harder."]],
-    yahtzee: [["blush", "Five of a kind... how wonderful."]],
-    myYahtzee: [["blush", "Oh... I did not expect that either."]],
-    win: [["happy", "I have won. Would you care to try again?"], ["happy", "Please do not be discouraged, Master."]],
-    lose: [["blush", "You have won. Splendidly done."], ["worried", "I concede. My sister must not hear of this."]],
-    draw: [["idle", "A draw. How very even."]],
-    poke: [["blush", "P-please look at the board, Master."], ["serious", "Staring will not help you."]],
-    idle: [["idle", "There is no need to hurry."], ["idle", "Shall I prepare tea while you think?"]]
-  };
-  var akiha = {
-    start: [["cross", "Very well. I will indulge you for one game."], ["idle", "I trust you will not waste my time."]],
-    move: [["idle", "Is that so."], ["cross", "Hmph. A predictable choice."], ["smile", "Do carry on."], ["flick", "My tea is getting cold."]],
-    danger: [["troubled", "Do not imagine I failed to notice."], ["cross", "Trying to corner me? How bold."]],
-    win: [["smile", "Naturally. The head of the Tohno house does not lose."], ["flick", "Is that the best you can manage? How disappointing."]],
-    lose: [["shock", "Impossible… That must have been a fluke."], ["hips", "Again. You will not be leaving until I win."]],
-    draw: [["cross", "A draw. Do not look so pleased with yourself."]],
-    poke: [["blush", "W-what are you staring at?"], ["hips", "Have you no manners?"]],
-    idle: [["cross", "Are you going to take all evening?"], ["idle", "I have other matters to attend to, you know."]]
-  };
-  var ciel = {
-    start: [["idle", "Shall we play a round? I have a little time."], ["idle", "Of course. If anything is unclear, please ask."]],
-    move: [["idle", "I see. That was carefully done."], ["think", "Now then... let me consider this."], ["idle", "You're doing well. There's no need to rush."], ["think", "Are you quite sure about that? ...I'm only teasing."]],
-    danger: [["think", "I'm afraid I can't let that pass."], ["idle", "That was clever. I did notice it, though."]],
-    win: [["idle", "It seems this one is mine. You played well."], ["happy", "My win. Perhaps we could discuss it over curry."]],
-    lose: [["happy", "You won. That was very well played."], ["think", "I see... I should have been more careful."]],
-    draw: [["idle", "A draw. Shall we try once more?"]],
-    poke: [["idle", "Yes? Is something the matter?"], ["pout", "Now, it's not polite to poke people."]],
-    idle: [["idle", "Please, take your time. I'll wait."], ["think", "Pork cutlet, or vegetable... Ah, excuse me. I was thinking about curry."], ["idle", "If you're free afterwards, there's a curry shop I like."]]
-  };
-  var cast = { "Tic-tac-toe": ["akiha", akiha], "Connect 4": ["ciel", ciel], "Yahtzee": ["hisui", hisui] };
-  var who = "hisui", lines = hisui;
+  var who = "hisui", opponent = {};   // remembered per game
   var last = 0, current = "", ended = false, idleTimer, oldScore = null, yLead = 0;
-  function any(list) { return list[Math.floor(Math.random() * list.length)]; }
   var HOLD = 4000, shownAt = 0, waiting;   // HOLD: shortest time a line stays up (milliseconds)
   function talk(kind) {
     var urgent = /^(start|win|lose|draw|poke)$/.test(kind);
@@ -88,9 +52,9 @@
     }
     clearTimeout(waiting);
     shownAt = Date.now();
-    var line = any(lines[kind]);
-    face.src = "images/" + who + "-" + line[0] + ".png";
-    bubble.textContent = line[1];
+    var line = Cast.line(who, kind, current);
+    face.src = line.src;
+    bubble.textContent = line.text;
     last = Date.now();
     bubble.animate([{ transform: "scale(.7)", opacity: 0 }, { transform: "scale(1.06)" }, { transform: "scale(1)", opacity: 1 }], 250);
     clearTimeout(idleTimer);
@@ -117,6 +81,20 @@
     })(i);
   }
 
+  var picker = document.createElement("div");
+  game.insertBefore(picker, row);
+  var change = document.createElement("button");
+  change.textContent = "Change opponent";
+  change.onclick = function () { delete opponent[current]; document.getElementById("again").click(); };
+  foe.appendChild(change);
+  function face_off(chosen) {
+	picker.innerHTML = "";
+    who = chosen;
+    face.alt = Cast.name(who);
+    foe.style.display = "block";
+    game.classList.add("has-foe");
+    talk("start");
+  }
   function begin(name) {
     current = name; ended = false; oldScore = null; yLead = 0;
     var versus = /Tic-tac-toe|Connect 4|Yahtzee/.test(name);
@@ -124,11 +102,16 @@
     game.classList.toggle("has-foe", versus);
     clearTimeout(idleTimer);
     clearTimeout(waiting);
+    picker.innerHTML = "";
+    row.style.display = "flex";
     if (versus) {
-      who = cast[name][0];
-      lines = cast[name][1];
-      face.alt = who.charAt(0).toUpperCase() + who.slice(1);
-      talk("start");
+      if (opponent[name]) face_off(opponent[name]);
+      else {
+        foe.style.display = "none";
+        game.classList.remove("has-foe");
+        row.style.display = "none";
+        Cast.pick(picker, 1, function (list) { opponent[name] = list[0]; row.style.display = "flex"; face_off(list[0]); });
+      }
     }
     if (name !== "Rhythm") area.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 300);
   }
@@ -140,7 +123,7 @@
       var name = link.textContent.replace(thumb ? thumb.textContent : "", "").trim();
       setTimeout(function () { begin(name); }, 0);
     } else if (e.target.id === "again") setTimeout(function () { begin(current); }, 0);
-    else if (game.style.display === "none") { current = ""; clearTimeout(idleTimer); }
+    else if (game.style.display === "none") { current = ""; opponent = {}; picker.innerHTML = ""; row.style.display = "flex"; clearTimeout(idleTimer); }
   });
 
   // does anyone have a winning move next turn?
