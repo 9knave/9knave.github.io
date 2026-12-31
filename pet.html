@@ -141,6 +141,11 @@ td[background="images/head.png"] { background-size: 100% 100%; }
   }
 function pick() { return arguments[Math.floor(Math.random() * arguments.length)]; }
 
+window.petBoost = function (changes, text, anim) {
+  if (pet.asleep) return false;
+  act(anim || "eat", changes, text);
+  return true;
+};
   var buttons = {
   Feed: function () {
     if (pet.food > 95) act("sad", {}, pick("Nyot another bite!", "Are you fattening me up, meowster?"));
@@ -222,6 +227,9 @@ $("say").style.left = x + 18 + "%";
   tick();
   setInterval(tick, 1000);
 </script>
-</body>
+
 <script src="theme.js"></script>
+<script src="shop.js"></script>
+<script src="gloss.js"></script>
+</body>
 </html>
