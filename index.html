@@ -28,10 +28,9 @@ td[background="images/head.png"] { background-size: 100% 100%; }
   <tr><td>
     <table width="100%" cellpadding="0" cellspacing="1" bgcolor="#2464b0">
       <tr align="center">
-        <td width="18%" height="28" background="images/tab-on.png"><font face="Arial" size="2"><a href="index.html"><b>Home</b></a></font></td>
-        <td width="18%" background="images/tab.png"><font face="Arial" size="2"><a href="blog.html"><font color="#ffffff"><b>Blog</b></font></a></font></td>
-        <td width="18%" background="images/tab.png"><font face="Arial" size="2"><a href="games.html"><font color="#ffffff"><b>Games</b></font></a></font></td>
-        <td width="18%" background="images/tab.png"><font face="Arial" size="2"><a href="pet.html"><font color="#ffffff"><b>Pet</b></font></a></font></td>
+        <td width="24%" height="28" background="images/tab-on.png"><font face="Arial" size="2"><a href="index.html"><b>Home</b></a></font></td>
+        <td width="24%" background="images/tab.png"><font face="Arial" size="2"><a href="games.html"><font color="#ffffff"><b>Games</b></font></a></font></td>
+        <td width="24%" background="images/tab.png"><font face="Arial" size="2"><a href="pet.html"><font color="#ffffff"><b>Pet</b></font></a></font></td>
 		<td width="28%" background="images/tab.png"><font face="Arial" size="2" color="#ffffff"><b id="clock"></b></font></td>
       </tr>
     </table>
@@ -48,7 +47,6 @@ td[background="images/head.png"] { background-size: 100% 100%; }
             <tr><td background="images/head.png"><font face="Arial" size="2" color="#1d4f91"><b>In Progress</b></font></td></tr>
              <tr><td bgcolor="#ffffff"><font face="Arial" size="2">
               &raquo; Achievements.<hr size="1" color="#dddddd">
-              &raquo; More character dialogue.<hr size="1" color="#dddddd">
 			  &raquo; More rhythm game charts.<hr size="1" color="#dddddd">
             </font></td></tr>
           </table>
@@ -74,12 +72,14 @@ td[background="images/head.png"] { background-size: 100% 100%; }
 
 <div class="home">
   <h3>Latest updates</h3>
-  <div style="max-height:110px; overflow:auto;">
+  <div style="max-height:90px; overflow:auto;">
     <ul>
+	<li><b>2027-01-02</b> Increased the maximum number of opponents that can be fought at a time in Uno. Also, added more dialogue. </li>
+	<li><b>2027-01-02</b> Merged the Blog & Home pages. </li>
 	<li><b>2026-12-31</b> The site now has a mobile layout. </li>
 	  <li><b>2026-12-31</b> The pet shop has moved to the sidebar, with a sorted clothes tab.</li>
 <li><b>2026-12-31</b> New rooms, outfits and hats in the shop.</li>
-<li><b>2026-12-31</b> New game opponents for Tic-tac-toe, Connect 4, Yahtzee, and Uno.</li>
+<li><b>2026-12-31</b> Added opponents for Tic-tac-toe, Connect 4, Yahtzee, and Uno.</li>
 	  <hr size="1" color="#dddddd">
       <li><b>2026-12-29</b> The site is now on GitHub.</li>
       <li><b>2026-12-29</b> New results screen for the rhythm game.</li>
@@ -108,5 +108,10 @@ td[background="images/head.png"] { background-size: 100% 100%; }
 <script src="shop.js"></script>
 <script src="theme.js"></script>
 <script src="mobile.js"></script>
+<script src="home.js"></script>
+<style>
+  .h-box .h-post { display: block; overflow: hidden; }
+  .h-box .h-post img { float: left; margin: 0 10px 4px 0; }
+</style>
 </body>
 </html>

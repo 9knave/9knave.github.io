@@ -1,4 +1,4 @@
-// Uno against up to three characters (needs cast.js). Replaces Whack-a-mole on games.html. Load after the games script.
+// Uno against up to six characters (needs cast.js). Replaces Whack-a-mole on games.html. Load after the games script.
 (function () {
   var menu = document.getElementById("menu"), game = document.getElementById("game"),
       area = document.getElementById("area"), msg = document.getElementById("msg");
@@ -14,8 +14,9 @@
     ".u-say::before { border-width: 15px 12px 0 0; border-top-color: #000; }",
     ".u-say::after { border-width: 12px 9px 0 0; border-top-color: #ffffe1; margin-left: 1px; }",
     ".u-foes { display: flex; justify-content: center; align-items: flex-end; gap: 6px; }",
-    ".u-seat { width: 165px; font: 12px Arial; color: #1d4f91; }",
-    ".u-seat img { display: block; height: 130px; margin: 0 auto; }",
+    ".u-seat { flex: 1 1 0; min-width: 0; max-width: 165px; overflow-wrap: break-word; font: 12px Arial; color: #1d4f91; }",
+    ".u-seat img { display: block; height: 130px; max-width: 100%; object-fit: contain; margin: 0 auto; cursor: pointer; }",
+    ".u-seat .c-say { margin: 0 2px 14px; padding: 5px; }",
     ".u-foe b { display: block; }",
     ".u-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 8px 0; }",
     ".u-card { position: relative; flex: none; width: 58px; height: 87px; border: 3px solid #fff; border-radius: 8px; box-shadow: 0 3px 7px #0007; overflow: hidden; background-size: 100% 100%; font: italic bold 28px Arial; color: #fff; }",
@@ -93,6 +94,23 @@
     else talk(b, "hurt", true);
   }
 
+  function banter(a) {
+    var others = seats.map(function (s, i) { return i; }).filter(function (i) { return i && i !== a; });
+    var b = any(others), lines = Cast.chat(seats[a].who, seats[b].who);
+    if (!lines) return;
+    var first = lines[0].who === seats[a].who ? a : b, second = first === a ? b : a;
+    show(first, lines[0], true);
+    later(function () { show(second, lines[1], true); }, 1400);
+  }
+  // if you take a long time, someone says so
+  var idleTimer;
+  function waitForYou() {
+    clearTimeout(idleTimer);
+    if (over || turn !== 0) return;
+    idleTimer = setTimeout(function () {
+      if (board && board.isConnected && game.style.display !== "none") { talk(1 + Math.floor(Math.random() * (seats.length - 1)), "idle"); waitForYou(); }
+    }, 18000);
+  }
   function play(index, chosen) {
     var me = turn, hand = seats[me].hand, c = hand.splice(index, 1)[0];
     pile.push(c);
@@ -119,6 +137,8 @@
     else if (c.c === "wild" && me) talk(me, "wild");
     else if (me) { if (Math.random() < 0.5) talk(me, "move"); }
     else if (Math.random() < 0.5) talk(1 + Math.floor(Math.random() * (seats.length - 1)), "move");
+    // banter between two opponents now and then
+    if (!skips && me && hand.length > 1 && seats.length > 2 && Math.random() < 0.35) banter(me);
     calledUno = false;
     turn = after(skips ? 2 : 1);
     draw(true);
@@ -230,6 +250,7 @@
     var controls = el("div", table);
     if (mineTurn && you.length === 2) el("button", controls, "", calledUno ? "UNO called!" : "Call UNO!").onclick = function () { calledUno = true; draw(); };
     if (mineTurn && drawn) el("button", controls, "", "Keep it and pass").onclick = pass;
+    waitForYou();
     if (!over) say(turn === 0 ? "Your turn. " + colour.toUpperCase() + " is in play." : Cast.name(seats[turn].who) + " is thinking...");
   }
 
@@ -255,6 +276,8 @@
       s.bubble = el("div", box, "c-say");
       s.face = el("img", box);
       s.face.alt = Cast.name(who);
+      var seat = chosen.indexOf(who) + 1;
+      s.face.onclick = function () { talk(seat, "poke", true); };
       s.count = el("b", box);
       seats.push(s);
     });
@@ -273,7 +296,7 @@
     game.style.display = "block";
     say("Uno");
     document.getElementById("again").onclick = function () { this.blur(); start(); };
-    Cast.pick(area, 3, deal);
+    Cast.pick(area, 6, deal);
   }
   // swap the Whack-a-mole thumbnail for Uno
   var link = document.createElement("a");
